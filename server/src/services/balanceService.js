@@ -64,8 +64,29 @@ export async function sumAdjustmentsPaise(customerId, year, month, { upToMonth =
   const idx = monthIndex(year, month);
   const adjs = await Adjustment.find({ customer: customerId }).lean();
   return adjs
+    // Opening-balance adjustments are folded into the opening amount itself
+    // (getOpeningAmountPaise), so they must not be counted again here.
+    .filter((a) => a.entityType !== 'opening-balance')
     .filter((a) => (upToMonth ? monthIndex(a.effectiveYear, a.effectiveMonth) <= idx : monthIndex(a.effectiveYear, a.effectiveMonth) === idx))
     .reduce((s, a) => s + a.deltaPaise, 0);
+}
+
+async function hasAnyActivityBefore(customerId, year, month) {
+  const idx = monthIndex(year, month);
+  const [sales, payments, adjustments, bills, ob] = await Promise.all([
+    DailySale.find({ customer: customerId }).select('date').lean(),
+    Payment.find({ customer: customerId }).select('date').lean(),
+    Adjustment.find({ customer: customerId }).select('effectiveYear effectiveMonth').lean(),
+    MonthlyBill.find({ customer: customerId }).select('year month').lean(),
+    OpeningBalance.findOne({ customer: customerId }).lean(),
+  ]);
+  const before = (y, m) => monthIndex(y, m) < idx;
+  if (sales.some((s) => { const [y, mo] = s.date.split('-').map(Number); return before(y, mo); })) return true;
+  if (payments.some((p) => { const [y, mo] = p.date.split('-').map(Number); return before(y, mo); })) return true;
+  if (adjustments.some((a) => before(a.effectiveYear, a.effectiveMonth))) return true;
+  if (bills.some((b) => before(b.year, b.month))) return true;
+  if (ob && before(ob.effectiveYear, ob.effectiveMonth)) return true;
+  return false;
 }
 
 function toDateRange(year, month) {
@@ -99,9 +120,14 @@ export async function computeMonthFigures(customerId, year, month) {
     const ob = await getOpeningBalance(customerId);
     const obMonth = ob ? { year: ob.effectiveYear, month: ob.effectiveMonth } : null;
     if (obMonth && compareMonth(obMonth, { year, month }) === 0) {
+      // First applicable month: the immutable opening balance (plus its
+      // adjustments), counted exactly once.
       openingPaise = await getOpeningAmountPaise(customerId);
-    } else if (obMonth && compareMonth(obMonth, { year, month }) < 0) {
-      // No finalized bill for the previous month: derive backwards.
+    } else if (obMonth && compareMonth(obMonth, { year, month }) > 0) {
+      openingPaise = 0; // this month is before the opening balance takes effect
+    } else if (await hasAnyActivityBefore(customerId, year, month)) {
+      // No finalized previous bill: derive the opening from the previous
+      // month's computed closing so history always carries forward.
       const prevFigures = await computeMonthFigures(customerId, prev.year, prev.month);
       openingPaise = prevFigures.closingPaise;
     } else {

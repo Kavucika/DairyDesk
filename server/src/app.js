@@ -11,6 +11,8 @@ import { dailySaleRouter } from './routes/dailySaleRoutes.js';
 import { dashboardRouter, monthlyRecordsRouter } from './routes/dashboardRoutes.js';
 import { billRouter } from './routes/billRoutes.js';
 import { paymentRouter } from './routes/paymentRoutes.js';
+import { customerPortalRouter } from './routes/customerPortalRoutes.js';
+import { issueRouter } from './routes/issueRoutes.js';
 
 export function createApp() {
   const app = express();
@@ -32,8 +34,8 @@ export function createApp() {
   app.use('/api/monthly-records', requireOwner, monthlyRecordsRouter);
   app.use('/api/bills', requireOwner, billRouter);
   app.use('/api/payments', requireOwner, paymentRouter);
-  app.use('/api/customer', requireCustomer, notYet);
-  app.use('/api/issues', requireOwner, notYet);
+  app.use('/api/customer', requireCustomer, customerPortalRouter);
+  app.use('/api/issues', requireOwner, issueRouter);
 
   app.use(errorHandler);
   return app;
