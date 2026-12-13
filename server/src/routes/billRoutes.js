@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { MonthlyBill } from '../models/MonthlyBill.js';
 import { Customer } from '../models/Customer.js';
 import { generateBillsForMonth } from '../services/billingService.js';
+import { sumAdjustmentsPaise } from '../services/balanceService.js';
 import { parseMonthQuery } from '../utils/dates.js';
 import { badRequest, notFound, HttpError } from '../utils/errors.js';
 
@@ -9,6 +10,7 @@ export const billRouter = Router();
 
 async function billView(bill) {
   const customer = bill.customer ? await Customer.findById(bill.customer).lean() : null;
+  const adjustmentsPaise = await sumAdjustmentsPaise(bill.customer, bill.year, bill.month);
   return {
     id: bill._id.toString(),
     customerId: bill.customer.toString(),
@@ -18,6 +20,7 @@ async function billView(bill) {
     openingOutstandingPaise: bill.openingOutstandingPaise,
     milkChargesPaise: bill.milkChargesPaise,
     paymentsPaise: bill.paymentsPaise,
+    adjustmentsPaise,
     closingOutstandingPaise: bill.closingOutstandingPaise,
     isCredit: bill.closingOutstandingPaise < 0,
     status: bill.status,

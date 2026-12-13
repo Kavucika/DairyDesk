@@ -106,7 +106,7 @@ export default function BillsPage() {
         <div className="table-scroll">
           <table>
             <thead>
-              <tr><th>Customer</th><th>Opening</th><th>Milk charges</th><th>Payments</th><th>Closing</th><th>Status</th><th>Actions</th></tr>
+              <tr><th>Customer</th><th>Opening</th><th>Milk charges</th><th>Payments</th><th>Adjustments</th><th>Closing</th><th>Status</th><th>Actions</th></tr>
             </thead>
             <tbody>
               {bills.map((b) => (
@@ -115,6 +115,7 @@ export default function BillsPage() {
                   <td>{rupees(b.openingOutstandingPaise)}</td>
                   <td>{rupees(b.milkChargesPaise)}</td>
                   <td>{rupees(b.paymentsPaise)}</td>
+                  <td>{b.adjustmentsPaise != null && b.adjustmentsPaise !== 0 ? (b.adjustmentsPaise > 0 ? `+${rupees(b.adjustmentsPaise)}` : `−${rupees(-b.adjustmentsPaise)}`) : '—'}</td>
                   <td>{b.closingOutstandingPaise < 0 ? `${rupees(-b.closingOutstandingPaise)} credit` : rupees(b.closingOutstandingPaise)}</td>
                   <td><span className={`badge ${b.status === 'pending' ? 'badge-warn' : ''}`}>{b.status}</span></td>
                   <td className="btn-row">

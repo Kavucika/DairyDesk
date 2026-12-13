@@ -47,9 +47,9 @@ export default function OwnerDashboard() {
         <Stat label="Today — morning milk" value={litres(stats.todayMorningMilliLitres)} />
         <Stat label="Today — evening milk" value={litres(stats.todayEveningMilliLitres)} />
         <Stat label="Today — total milk" value={litres(stats.todayTotalMilliLitres)} />
-        <Stat label="This month's milk" value={litres(stats.currentMonthQuantityMilliLitres)} />
-        <Stat label="This month's milk charges" value={rupees(stats.currentMonthChargesPaise)} />
-        <Stat label="Payments received this month" value={rupees(stats.currentMonthPaymentsPaise)} />
+        <Stat label={`${monthLabel(stats.prevMonth.month, stats.prevMonth.year)} milk`} value={litres(stats.prevMonthQuantityMilliLitres)} />
+        <Stat label={`${monthLabel(stats.prevMonth.month, stats.prevMonth.year)} charges`} value={rupees(stats.prevMonthChargesPaise)} />
+        <Stat label={`${monthLabel(stats.prevMonth.month, stats.prevMonth.year)} payments`} value={rupees(stats.prevMonthPaymentsPaise)} />
         <Stat label="Total outstanding" value={rupees(stats.totalOutstandingPaise)} highlight />
       </section>
 

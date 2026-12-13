@@ -69,6 +69,7 @@ export async function getPortalMonthlyView(req) {
     currentOutstandingPaise: Math.max(balancePaise, 0),
     currentCreditPaise: Math.max(-balancePaise, 0),
     balancePaise,
+    customerCreatedAt: customer.createdAt,
   };
 }
 

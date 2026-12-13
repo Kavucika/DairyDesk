@@ -17,6 +17,9 @@ export default function CustomerPortalPage() {
   const [issueForm, setIssueForm] = useState({ date: todayKey(), description: '' });
   const [reporting, setReporting] = useState(false);
 
+  // Earliest month the customer exists in (populated from first API response).
+  const [earliestMonth, setEarliestMonth] = useState(null);
+
   useEffect(() => {
     (async () => {
       setError('');
@@ -27,6 +30,11 @@ export default function CustomerPortalPage() {
         ]);
         setData(v);
         setPayments(p.payments);
+        // Set earliest month once from first response.
+        if (!earliestMonth && v.customerCreatedAt) {
+          const d = new Date(v.customerCreatedAt);
+          setEarliestMonth({ year: d.getUTCFullYear(), month: d.getUTCMonth() + 1 });
+        }
       } catch (err) {
         setError(err.message);
       }
@@ -81,8 +89,16 @@ export default function CustomerPortalPage() {
       <div className="row-between">
         <h2>{monthLabel(view.month, view.year)}</h2>
         <div className="btn-row">
-          <button className="btn" onClick={() => setView(shiftMonth(view.year, view.month, -1))}>← Previous month</button>
-          <button className="btn" onClick={() => setView(shiftMonth(view.year, view.month, 1))}>Next month →</button>
+          <button
+            className="btn"
+            onClick={() => setView(shiftMonth(view.year, view.month, -1))}
+            disabled={earliestMonth && (view.year < earliestMonth.year || (view.year === earliestMonth.year && view.month <= earliestMonth.month))}
+          >← Previous month</button>
+          <button
+            className="btn"
+            onClick={() => setView(shiftMonth(view.year, view.month, 1))}
+            disabled={(() => { const [ty, tm] = todayKey().split('-').map(Number); return view.year > ty || (view.year === ty && view.month >= tm); })()}
+          >Next month →</button>
         </div>
       </div>
 

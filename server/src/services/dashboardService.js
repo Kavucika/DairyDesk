@@ -3,7 +3,7 @@ import { DailySale } from '../models/DailySale.js';
 import { Payment } from '../models/Payment.js';
 import { saleAmountPaise, getCustomerBalancePaise } from './balanceService.js';
 import {
-  toDateKey, allDateKeysOfMonth, monthKeyOf,
+  toDateKey, allDateKeysOfMonth, monthKeyOf, previousMonth,
 } from '../utils/dates.js';
 
 function monthRange(year, month) {
@@ -13,13 +13,19 @@ function monthRange(year, month) {
   return { from, to };
 }
 
-/** The eight owner dashboard statistics, computed from database records. */
+/** The eight owner dashboard statistics, computed from database records.
+ *  "Month" stats refer to the PREVIOUS calendar month so the owner always
+ *  sees a complete, settled picture rather than a partial running total.
+ */
 export async function getDashboardStats() {
   const todayKey = toDateKey();
   const today = new Date();
-  const year = today.getUTCFullYear();
-  const month = today.getUTCMonth() + 1;
-  const { from, to } = monthRange(year, month);
+  const curYear = today.getUTCFullYear();
+  const curMonth = today.getUTCMonth() + 1;
+
+  // Previous month is the reference for milk/charges/payments stats.
+  const prev = previousMonth(curYear, curMonth);
+  const { from, to } = monthRange(prev.year, prev.month);
 
   const activeCustomerCount = await Customer.countDocuments({ status: 'active' });
 
@@ -27,12 +33,12 @@ export async function getDashboardStats() {
   const todayMorningMl = todaySales.reduce((s, x) => s + x.morningMilliLitres, 0);
   const todayEveningMl = todaySales.reduce((s, x) => s + x.eveningMilliLitres, 0);
 
-  const monthSales = await DailySale.find({ date: { $gte: from, $lte: to } }).lean();
-  const monthQuantityMl = monthSales.reduce((s, x) => s + x.morningMilliLitres + x.eveningMilliLitres, 0);
-  const monthChargesPaise = monthSales.reduce((s, x) => s + saleAmountPaise(x), 0);
+  const prevMonthSales = await DailySale.find({ date: { $gte: from, $lte: to } }).lean();
+  const prevMonthQuantityMl = prevMonthSales.reduce((s, x) => s + x.morningMilliLitres + x.eveningMilliLitres, 0);
+  const prevMonthChargesPaise = prevMonthSales.reduce((s, x) => s + saleAmountPaise(x), 0);
 
-  const monthPayments = await Payment.find({ date: { $gte: from, $lte: to } }).lean();
-  const monthPaymentsPaise = monthPayments.reduce((s, p) => s + p.amountPaise, 0);
+  const prevMonthPayments = await Payment.find({ date: { $gte: from, $lte: to } }).lean();
+  const prevMonthPaymentsPaise = prevMonthPayments.reduce((s, p) => s + p.amountPaise, 0);
 
   const customers = await Customer.find({}).select('_id').lean();
   let totalOutstandingPaise = 0;
@@ -46,12 +52,13 @@ export async function getDashboardStats() {
     todayMorningMilliLitres: todayMorningMl,
     todayEveningMilliLitres: todayEveningMl,
     todayTotalMilliLitres: todayMorningMl + todayEveningMl,
-    currentMonthQuantityMilliLitres: monthQuantityMl,
-    currentMonthChargesPaise: monthChargesPaise,
-    currentMonthPaymentsPaise: monthPaymentsPaise,
+    prevMonthQuantityMilliLitres: prevMonthQuantityMl,
+    prevMonthChargesPaise: prevMonthChargesPaise,
+    prevMonthPaymentsPaise: prevMonthPaymentsPaise,
+    prevMonth: prev,
     totalOutstandingPaise,
     todayDate: todayKey,
-    monthKey: monthKeyOf(year, month),
+    monthKey: monthKeyOf(prev.year, prev.month),
   };
 }
 

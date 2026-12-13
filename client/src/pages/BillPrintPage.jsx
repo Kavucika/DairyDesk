@@ -39,6 +39,12 @@ export default function BillPrintPage() {
           <div><span>Opening outstanding</span><strong>{rupees(bill.openingOutstandingPaise)}</strong></div>
           <div><span>Milk charges this month</span><strong>{rupees(bill.milkChargesPaise)}</strong></div>
           <div><span>Payments received</span><strong>{rupees(bill.paymentsPaise)}</strong></div>
+          {bill.adjustmentsPaise != null && bill.adjustmentsPaise !== 0 && (
+            <div>
+              <span>Adjustments</span>
+              <strong>{bill.adjustmentsPaise > 0 ? `+${rupees(bill.adjustmentsPaise)}` : `−${rupees(-bill.adjustmentsPaise)}`}</strong>
+            </div>
+          )}
           <div>
             <span>Closing balance</span>
             <strong>
@@ -49,7 +55,7 @@ export default function BillPrintPage() {
           </div>
         </div>
         <p className="hint">
-          Opening + milk charges − payments = closing. A credit balance reduces next month's bill automatically.
+          Opening + milk charges − payments ± adjustments = closing. A credit balance reduces next month's bill automatically.
         </p>
       </div>
     </div>

@@ -65,6 +65,12 @@ export default function PaymentsPage() {
           ? 'This payment batch was already saved — no duplicates were created.'
           : `Saved ${res.payments.length} payment${res.payments.length === 1 ? '' : 's'} for ${date}.`
       );
+      // Refresh customer list so the Outstanding column shows updated balances.
+      const refreshed = await api.listCustomers('active');
+      setCustomers(refreshed.customers);
+      const m = {};
+      for (const c of refreshed.customers) m[c.id] = methods[c.id] || 'Cash';
+      setMethods(m);
     } catch (err) {
       setError(`${err.message} Nothing was saved — please fix and save again.`);
       // Keep keyRef so a retry of the same batch stays duplicate-proof.
@@ -81,7 +87,7 @@ export default function PaymentsPage() {
       <div className="card toolbar">
         <label>
           Payment date
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <input type="date" value={date} max={todayKey()} onChange={(e) => { if (e.target.value <= todayKey()) setDate(e.target.value); }} />
         </label>
         <label className="grow">
           Search customer

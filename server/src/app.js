@@ -25,8 +25,6 @@ export function createApp() {
 
   app.use('/api/auth', authRouter);
 
-  // Feature routers are mounted in their build phases.
-  const notYet = (req, res) => res.status(501).json({ error: 'Not implemented yet.' });
   app.use('/api/customers', requireOwner, customerRouter);
   app.use('/api/adjustments', requireOwner, adjustmentRouter);
   app.use('/api/daily-sales', requireOwner, dailySaleRouter);

@@ -135,7 +135,7 @@ export default function DailyEntryPage() {
       <div className="card toolbar">
         <label>
           Date
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <input type="date" value={date} max={todayKey()} onChange={(e) => { if (e.target.value <= todayKey()) setDate(e.target.value); }} />
         </label>
         <div className="toolbar-stats">
           <span>Day total: <strong>{(dayTotalMl / 1000).toLocaleString('en-IN', { maximumFractionDigits: 3 })} L</strong></span>

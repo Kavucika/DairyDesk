@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, rupees } from '../api.js';
+import { api, rupees, todayKey } from '../api.js';
 
 export default function CustomersPage() {
   const [customers, setCustomers] = useState([]);
@@ -38,11 +38,12 @@ export default function CustomersPage() {
       };
       if (form.password) body.password = form.password;
       if (form.openingAmount !== '') {
-        const now = new Date();
+        const istKey = todayKey(); // "YYYY-MM-DD" in Asia/Kolkata
+        const [istYear, istMonth] = istKey.split('-').map(Number);
         body.openingBalance = {
           amount: Number(form.openingAmount),
-          effectiveMonth: now.getMonth() + 1,
-          effectiveYear: now.getFullYear(),
+          effectiveMonth: istMonth,
+          effectiveYear: istYear,
         };
       }
       await api.createCustomer(body);
