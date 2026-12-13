@@ -1,0 +1,126 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { api, rupees, litres, monthLabel, todayKey, shiftMonth } from '../api.js';
+
+export default function OwnerDashboard() {
+  const navigate = useNavigate();
+  const [stats, setStats] = useState(null);
+  const [matrix, setMatrix] = useState(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  const nowKey = todayKey();
+  const [, ym] = nowKey.split('-');
+  const [view, setView] = useState(() => {
+    const [y, m] = nowKey.split('-').map(Number);
+    return { year: y, month: m };
+  });
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const [s, mx] = await Promise.all([api.dashboardStats(), api.dashboardMatrix(view.month, view.year)]);
+        setStats(s.stats);
+        setMatrix(mx.matrix);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [view]);
+
+  const totalRow = useMemo(() => {
+    if (!matrix) return null;
+    return matrix.customers.map((_, ci) => matrix.totals[ci]);
+  }, [matrix]);
+
+  if (loading) return <div className="center-note">Loading dashboard…</div>;
+  if (error) return <div className="alert alert-error">{error}</div>;
+
+  return (
+    <div>
+      <h1>Dashboard</h1>
+
+      <section className="stat-grid">
+        <Stat label="Active customers" value={stats.activeCustomerCount} />
+        <Stat label="Today — morning milk" value={litres(stats.todayMorningMilliLitres)} />
+        <Stat label="Today — evening milk" value={litres(stats.todayEveningMilliLitres)} />
+        <Stat label="Today — total milk" value={litres(stats.todayTotalMilliLitres)} />
+        <Stat label="This month's milk" value={litres(stats.currentMonthQuantityMilliLitres)} />
+        <Stat label="This month's milk charges" value={rupees(stats.currentMonthChargesPaise)} />
+        <Stat label="Payments received this month" value={rupees(stats.currentMonthPaymentsPaise)} />
+        <Stat label="Total outstanding" value={rupees(stats.totalOutstandingPaise)} highlight />
+      </section>
+
+      <div className="row-between">
+        <h2>Monthly milk matrix — {monthLabel(view.month, view.year)}</h2>
+        <div className="btn-row">
+          <button className="btn" onClick={() => setView(shiftMonth(view.year, view.month, -1))}>← Prev month</button>
+          <button className="btn" onClick={() => setView(shiftMonth(view.year, view.month, 1))}>Next month →</button>
+        </div>
+      </div>
+      <p className="hint">Each customer has Morning and Evening quantity columns. Click a customer name to see their detailed monthly table.</p>
+
+      {matrix.customers.length === 0 ? (
+        <div className="empty">No customers yet. Add customers first, then record daily milk.</div>
+      ) : (
+        <div className="table-scroll">
+          <table className="matrix">
+            <thead>
+              <tr>
+                <th className="sticky-col">Date</th>
+                {matrix.customers.map((c) => (
+                  <th key={c.id} colSpan={2} className="cust-head">
+                    <button className="linklike" onClick={() => navigate(`/customers/${c.id}`)}>{c.name}</button>
+                    {c.status === 'inactive' && <span className="badge">inactive</span>}
+                  </th>
+                ))}
+              </tr>
+              <tr>
+                <th className="sticky-col" />
+                {matrix.customers.map((c) => (
+                  <>
+                    <th key={`${c.id}-m`}>Morning</th>
+                    <th key={`${c.id}-e`}>Evening</th>
+                  </>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {matrix.rows.map((row) => (
+                <tr key={row.date}>
+                  <td className="sticky-col date-cell">{row.date.slice(8, 10)} <span className="muted">{monthLabel(view.month, view.year).split(' ')[0]}</span></td>
+                  {row.cells.map((cell, ci) => (
+                    <>
+                      <td key={`${ci}-m`}>{cell.morningMilliLitres ? (cell.morningMilliLitres / 1000) : '–'}</td>
+                      <td key={`${ci}-e`}>{cell.eveningMilliLitres ? (cell.eveningMilliLitres / 1000) : '–'}</td>
+                    </>
+                  ))}
+                </tr>
+              ))}
+              <tr className="total-row">
+                <td className="sticky-col">Total (L)</td>
+                {totalRow.map((t, ci) => (
+                  <>
+                    <td key={`${ci}-m`}>{t.morningMilliLitres ? t.morningMilliLitres / 1000 : 0}</td>
+                    <td key={`${ci}-e`}>{t.eveningMilliLitres ? t.eveningMilliLitres / 1000 : 0}</td>
+                  </>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value, highlight }) {
+  return (
+    <div className={`card stat ${highlight ? 'stat-highlight' : ''}`}>
+      <div className="stat-label">{label}</div>
+      <div className="stat-value">{value}</div>
+    </div>
+  );
+}
