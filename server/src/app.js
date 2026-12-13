@@ -1,0 +1,34 @@
+import express from 'express';
+import cors from 'cors';
+import cookieParser from 'cookie-parser';
+import { config } from './config/env.js';
+import { authMiddleware, requireOwner, requireCustomer } from './services/authService.js';
+import { errorHandler } from './utils/errors.js';
+import { authRouter } from './routes/authRoutes.js';
+
+export function createApp() {
+  const app = express();
+  app.use(cors({ origin: config.clientOrigin, credentials: true }));
+  app.use(express.json());
+  app.use(cookieParser());
+  app.use(authMiddleware);
+
+  app.get('/api/health', (req, res) => res.json({ ok: true }));
+
+  app.use('/api/auth', authRouter);
+
+  // Feature routers are mounted in their build phases.
+  const notYet = (req, res) => res.status(501).json({ error: 'Not implemented yet.' });
+  app.use('/api/customers', requireOwner, notYet);
+  app.use('/api/adjustments', requireOwner, notYet);
+  app.use('/api/daily-sales', requireOwner, notYet);
+  app.use('/api/dashboard', requireOwner, notYet);
+  app.use('/api/monthly-records', requireOwner, notYet);
+  app.use('/api/bills', requireOwner, notYet);
+  app.use('/api/payments', requireOwner, notYet);
+  app.use('/api/customer', requireCustomer, notYet);
+  app.use('/api/issues', requireOwner, notYet);
+
+  app.use(errorHandler);
+  return app;
+}
