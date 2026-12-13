@@ -7,6 +7,7 @@ import { errorHandler } from './utils/errors.js';
 import { authRouter } from './routes/authRoutes.js';
 import { customerRouter } from './routes/customerRoutes.js';
 import { adjustmentRouter } from './routes/adjustmentRoutes.js';
+import { dailySaleRouter } from './routes/dailySaleRoutes.js';
 
 export function createApp() {
   const app = express();
@@ -23,7 +24,7 @@ export function createApp() {
   const notYet = (req, res) => res.status(501).json({ error: 'Not implemented yet.' });
   app.use('/api/customers', requireOwner, customerRouter);
   app.use('/api/adjustments', requireOwner, adjustmentRouter);
-  app.use('/api/daily-sales', requireOwner, notYet);
+  app.use('/api/daily-sales', requireOwner, dailySaleRouter);
   app.use('/api/dashboard', requireOwner, notYet);
   app.use('/api/monthly-records', requireOwner, notYet);
   app.use('/api/bills', requireOwner, notYet);
