@@ -1,0 +1,177 @@
+import { Customer } from '../models/Customer.js';
+import { DailySale } from '../models/DailySale.js';
+import { Payment } from '../models/Payment.js';
+import { saleAmountPaise, getCustomerBalancePaise } from './balanceService.js';
+import {
+  toDateKey, allDateKeysOfMonth, monthKeyOf,
+} from '../utils/dates.js';
+
+function monthRange(year, month) {
+  const from = `${monthKeyOf(year, month)}-01`;
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const to = `${monthKeyOf(year, month)}-${String(lastDay).padStart(2, '0')}`;
+  return { from, to };
+}
+
+/** The eight owner dashboard statistics, computed from database records. */
+export async function getDashboardStats() {
+  const todayKey = toDateKey();
+  const today = new Date();
+  const year = today.getUTCFullYear();
+  const month = today.getUTCMonth() + 1;
+  const { from, to } = monthRange(year, month);
+
+  const activeCustomerCount = await Customer.countDocuments({ status: 'active' });
+
+  const todaySales = await DailySale.find({ date: todayKey }).lean();
+  const todayMorningMl = todaySales.reduce((s, x) => s + x.morningMilliLitres, 0);
+  const todayEveningMl = todaySales.reduce((s, x) => s + x.eveningMilliLitres, 0);
+
+  const monthSales = await DailySale.find({ date: { $gte: from, $lte: to } }).lean();
+  const monthQuantityMl = monthSales.reduce((s, x) => s + x.morningMilliLitres + x.eveningMilliLitres, 0);
+  const monthChargesPaise = monthSales.reduce((s, x) => s + saleAmountPaise(x), 0);
+
+  const monthPayments = await Payment.find({ date: { $gte: from, $lte: to } }).lean();
+  const monthPaymentsPaise = monthPayments.reduce((s, p) => s + p.amountPaise, 0);
+
+  const customers = await Customer.find({}).select('_id').lean();
+  let totalOutstandingPaise = 0;
+  for (const c of customers) {
+    const balance = await getCustomerBalancePaise(c._id);
+    if (balance > 0) totalOutstandingPaise += balance;
+  }
+
+  return {
+    activeCustomerCount,
+    todayMorningMilliLitres: todayMorningMl,
+    todayEveningMilliLitres: todayEveningMl,
+    todayTotalMilliLitres: todayMorningMl + todayEveningMl,
+    currentMonthQuantityMilliLitres: monthQuantityMl,
+    currentMonthChargesPaise: monthChargesPaise,
+    currentMonthPaymentsPaise: monthPaymentsPaise,
+    totalOutstandingPaise,
+    todayDate: todayKey,
+    monthKey: monthKeyOf(year, month),
+  };
+}
+
+/**
+ * Monthly customer matrix: every date of the month x customers.
+ * Columns are the active customers, plus inactive customers who have sales
+ * in this (past) month so their history stays visible.
+ */
+export async function getMonthlyMatrix(year, month) {
+  const dates = allDateKeysOfMonth(year, month);
+  const { from, to } = monthRange(year, month);
+
+  const active = await Customer.find({ status: 'active' }).sort({ name: 1 }).lean();
+  const sales = await DailySale.find({ date: { $gte: from, $lte: to } }).lean();
+  const customerIdsWithSales = new Set(sales.map((s) => s.customer.toString()));
+  const activeIds = new Set(active.map((c) => c._id.toString()));
+
+  const extraIds = [...customerIdsWithSales].filter((id) => !activeIds.has(id));
+  const extras = extraIds.length
+    ? await Customer.find({ _id: { $in: extraIds } }).lean()
+    : [];
+
+  const customers = [...active, ...extras]
+    .map((c) => ({
+      id: c._id.toString(),
+      name: c.name,
+      status: c.status,
+      milkRatePaise: c.milkRatePaise,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const byCustomerDate = new Map();
+  const totalsByCustomer = new Map();
+  for (const s of sales) {
+    const cid = s.customer.toString();
+    byCustomerDate.set(`${cid}|${s.date}`, s);
+    const prev = totalsByCustomer.get(cid) || { morningMl: 0, eveningMl: 0, amountPaise: 0 };
+    prev.morningMl += s.morningMilliLitres;
+    prev.eveningMl += s.eveningMilliLitres;
+    prev.amountPaise += saleAmountPaise(s);
+    totalsByCustomer.set(cid, prev);
+  }
+
+  const rows = dates.map((date) => ({
+    date,
+    day: Number(date.slice(8, 10)),
+    cells: customers.map((c) => {
+      const s = byCustomerDate.get(`${c.id}|${date}`);
+      return s
+        ? { morningMilliLitres: s.morningMilliLitres, eveningMilliLitres: s.eveningMilliLitres }
+        : { morningMilliLitres: 0, eveningMilliLitres: 0 };
+    }),
+  }));
+
+  return {
+    year,
+    month,
+    monthKey: monthKeyOf(year, month),
+    customers,
+    dates,
+    rows,
+    totals: customers.map((c) => {
+      const t = totalsByCustomer.get(c.id) || { morningMl: 0, eveningMl: 0, amountPaise: 0 };
+      return {
+        customerId: c.id,
+        morningMilliLitres: t.morningMl,
+        eveningMilliLitres: t.eveningMl,
+        totalMilliLitres: t.morningMl + t.eveningMl,
+        amountPaise: t.amountPaise,
+      };
+    }),
+  };
+}
+
+/** One customer's complete monthly table (all dates, rate snapshot, amount, totals). */
+export async function getCustomerMonthlyRecords(customer, year, month) {
+  const dates = allDateKeysOfMonth(year, month);
+  const { from, to } = monthRange(year, month);
+  const sales = await DailySale.find({
+    customer: customer._id,
+    date: { $gte: from, $lte: to },
+  }).lean();
+  const byDate = new Map(sales.map((s) => [s.date, s]));
+
+  let mMorning = 0; let mEvening = 0; let mAmount = 0;
+  const days = dates.map((date) => {
+    const s = byDate.get(date);
+    const morning = s ? s.morningMilliLitres : 0;
+    const evening = s ? s.eveningMilliLitres : 0;
+    const ratePaise = s ? s.ratePaise : customer.milkRatePaise;
+    const amountPaise = s ? saleAmountPaise(s) : 0;
+    mMorning += morning; mEvening += evening; mAmount += amountPaise;
+    return {
+      date,
+      day: Number(date.slice(8, 10)),
+      morningMilliLitres: morning,
+      eveningMilliLitres: evening,
+      totalMilliLitres: morning + evening,
+      ratePaise,
+      amountPaise,
+    };
+  });
+
+  return {
+    customer: {
+      id: customer._id.toString(),
+      name: customer.name,
+      mobile: customer.mobile,
+      status: customer.status,
+      milkRatePaise: customer.milkRatePaise,
+    },
+    year,
+    month,
+    monthKey: monthKeyOf(year, month),
+    days,
+    totals: {
+      morningMilliLitres: mMorning,
+      eveningMilliLitres: mEvening,
+      totalMilliLitres: mMorning + mEvening,
+      amountPaise: mAmount,
+    },
+  };
+}
