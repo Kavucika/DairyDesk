@@ -9,6 +9,8 @@ import { customerRouter } from './routes/customerRoutes.js';
 import { adjustmentRouter } from './routes/adjustmentRoutes.js';
 import { dailySaleRouter } from './routes/dailySaleRoutes.js';
 import { dashboardRouter, monthlyRecordsRouter } from './routes/dashboardRoutes.js';
+import { billRouter } from './routes/billRoutes.js';
+import { paymentRouter } from './routes/paymentRoutes.js';
 
 export function createApp() {
   const app = express();
@@ -28,8 +30,8 @@ export function createApp() {
   app.use('/api/daily-sales', requireOwner, dailySaleRouter);
   app.use('/api/dashboard', requireOwner, dashboardRouter);
   app.use('/api/monthly-records', requireOwner, monthlyRecordsRouter);
-  app.use('/api/bills', requireOwner, notYet);
-  app.use('/api/payments', requireOwner, notYet);
+  app.use('/api/bills', requireOwner, billRouter);
+  app.use('/api/payments', requireOwner, paymentRouter);
   app.use('/api/customer', requireCustomer, notYet);
   app.use('/api/issues', requireOwner, notYet);
 
