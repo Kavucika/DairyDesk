@@ -1,7 +1,7 @@
 import { Customer } from '../models/Customer.js';
 import { DailySale } from '../models/DailySale.js';
 import { Payment } from '../models/Payment.js';
-import { saleAmountPaise, getCustomerBalancePaise } from './balanceService.js';
+import { saleAmountPaise, getCustomerBalancePaise, computeMonthFigures } from './balanceService.js';
 import {
   toDateKey, allDateKeysOfMonth, monthKeyOf, previousMonth,
 } from '../utils/dates.js';
@@ -16,6 +16,8 @@ function monthRange(year, month) {
 /** The eight owner dashboard statistics, computed from database records.
  *  "Month" stats refer to the PREVIOUS calendar month so the owner always
  *  sees a complete, settled picture rather than a partial running total.
+ *  Outstanding is split: prevMonth closing due + currentMonth running charges.
+ *  appStartMonth = month of the earliest customer record (navigation lower bound).
  */
 export async function getDashboardStats() {
   const todayKey = toDateKey();
@@ -25,7 +27,8 @@ export async function getDashboardStats() {
 
   // Previous month is the reference for milk/charges/payments stats.
   const prev = previousMonth(curYear, curMonth);
-  const { from, to } = monthRange(prev.year, prev.month);
+  const { from: prevFrom, to: prevTo } = monthRange(prev.year, prev.month);
+  const { from: curFrom, to: curTo } = monthRange(curYear, curMonth);
 
   const activeCustomerCount = await Customer.countDocuments({ status: 'active' });
 
@@ -33,19 +36,38 @@ export async function getDashboardStats() {
   const todayMorningMl = todaySales.reduce((s, x) => s + x.morningMilliLitres, 0);
   const todayEveningMl = todaySales.reduce((s, x) => s + x.eveningMilliLitres, 0);
 
-  const prevMonthSales = await DailySale.find({ date: { $gte: from, $lte: to } }).lean();
+  const prevMonthSales = await DailySale.find({ date: { $gte: prevFrom, $lte: prevTo } }).lean();
   const prevMonthQuantityMl = prevMonthSales.reduce((s, x) => s + x.morningMilliLitres + x.eveningMilliLitres, 0);
   const prevMonthChargesPaise = prevMonthSales.reduce((s, x) => s + saleAmountPaise(x), 0);
 
-  const prevMonthPayments = await Payment.find({ date: { $gte: from, $lte: to } }).lean();
+  const prevMonthPayments = await Payment.find({ date: { $gte: prevFrom, $lte: prevTo } }).lean();
   const prevMonthPaymentsPaise = prevMonthPayments.reduce((s, p) => s + p.amountPaise, 0);
 
+  // Split outstanding: prev-month closing dues vs current-month running total.
   const customers = await Customer.find({}).select('_id').lean();
+  let prevMonthOutstandingPaise = 0;   // dues up to end of prev month
+  let currentMonthChargesRunningPaise = 0; // current month charges so far
   let totalOutstandingPaise = 0;
+
   for (const c of customers) {
+    // Prev month closing balance
+    const prevFigures = await computeMonthFigures(c._id, prev.year, prev.month);
+    if (prevFigures.closingPaise > 0) prevMonthOutstandingPaise += prevFigures.closingPaise;
+
+    // Current month charges so far (sales only, no payments deducted — this is the running charge)
+    const curSales = await DailySale.find({ customer: c._id, date: { $gte: curFrom, $lte: curTo } }).lean();
+    currentMonthChargesRunningPaise += curSales.reduce((s, x) => s + saleAmountPaise(x), 0);
+
+    // Total derived balance (what they actually owe right now)
     const balance = await getCustomerBalancePaise(c._id);
     if (balance > 0) totalOutstandingPaise += balance;
   }
+
+  // App start month: month of the earliest customer created in the system.
+  const earliestCustomer = await Customer.findOne({}).sort({ createdAt: 1 }).lean();
+  const appStartMonth = earliestCustomer
+    ? { year: earliestCustomer.createdAt.getFullYear(), month: earliestCustomer.createdAt.getMonth() + 1 }
+    : { year: curYear, month: curMonth };
 
   return {
     activeCustomerCount,
@@ -53,10 +75,13 @@ export async function getDashboardStats() {
     todayEveningMilliLitres: todayEveningMl,
     todayTotalMilliLitres: todayMorningMl + todayEveningMl,
     prevMonthQuantityMilliLitres: prevMonthQuantityMl,
-    prevMonthChargesPaise: prevMonthChargesPaise,
-    prevMonthPaymentsPaise: prevMonthPaymentsPaise,
+    prevMonthChargesPaise,
+    prevMonthPaymentsPaise,
     prevMonth: prev,
+    prevMonthOutstandingPaise,
+    currentMonthChargesRunningPaise,
     totalOutstandingPaise,
+    appStartMonth,
     todayDate: todayKey,
     monthKey: monthKeyOf(prev.year, prev.month),
   };

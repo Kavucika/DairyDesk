@@ -9,12 +9,9 @@ export default function OwnerDashboard() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
-  const nowKey = todayKey();
-  const [, ym] = nowKey.split('-');
-  const [view, setView] = useState(() => {
-    const [y, m] = nowKey.split('-').map(Number);
-    return { year: y, month: m };
-  });
+  const [curYear, curMonth] = todayKey().split('-').map(Number);
+
+  const [view, setView] = useState({ year: curYear, month: curMonth });
 
   useEffect(() => {
     (async () => {
@@ -30,6 +27,17 @@ export default function OwnerDashboard() {
     })();
   }, [view]);
 
+  // Re-fetch only matrix when month changes after initial load.
+  const [matrixLoading, setMatrixLoading] = useState(false);
+  useEffect(() => {
+    if (!stats) return; // initial load handles both together
+    setMatrixLoading(true);
+    api.dashboardMatrix(view.month, view.year)
+      .then((mx) => setMatrix(mx.matrix))
+      .catch((e) => setError(e.message))
+      .finally(() => setMatrixLoading(false));
+  }, [view]);
+
   const totalRow = useMemo(() => {
     if (!matrix) return null;
     return matrix.customers.map((_, ci) => matrix.totals[ci]);
@@ -37,6 +45,17 @@ export default function OwnerDashboard() {
 
   if (loading) return <div className="center-note">Loading dashboard…</div>;
   if (error) return <div className="alert alert-error">{error}</div>;
+
+  const startMonth = stats.appStartMonth;
+
+  function canGoPrev() {
+    if (view.year > startMonth.year) return true;
+    return view.month > startMonth.month;
+  }
+  function canGoNext() {
+    if (view.year < curYear) return true;
+    return view.month < curMonth;
+  }
 
   return (
     <div>
@@ -50,19 +69,39 @@ export default function OwnerDashboard() {
         <Stat label={`${monthLabel(stats.prevMonth.month, stats.prevMonth.year)} milk`} value={litres(stats.prevMonthQuantityMilliLitres)} />
         <Stat label={`${monthLabel(stats.prevMonth.month, stats.prevMonth.year)} charges`} value={rupees(stats.prevMonthChargesPaise)} />
         <Stat label={`${monthLabel(stats.prevMonth.month, stats.prevMonth.year)} payments`} value={rupees(stats.prevMonthPaymentsPaise)} />
-        <Stat label="Total outstanding" value={rupees(stats.totalOutstandingPaise)} highlight />
+      </section>
+
+      {/* Outstanding split into two cards */}
+      <section className="stat-grid outstanding-grid">
+        <Stat
+          label={`Outstanding up to ${monthLabel(stats.prevMonth.month, stats.prevMonth.year)}`}
+          value={rupees(stats.prevMonthOutstandingPaise)}
+          highlight
+        />
+        <Stat
+          label={`${monthLabel(curMonth, curYear)} charges so far (unpaid)`}
+          value={rupees(stats.currentMonthChargesRunningPaise)}
+          highlight
+        />
+        <Stat
+          label="Total outstanding (all time)"
+          value={rupees(stats.totalOutstandingPaise)}
+          highlight
+        />
       </section>
 
       <div className="row-between">
         <h2>Monthly milk matrix — {monthLabel(view.month, view.year)}</h2>
         <div className="btn-row">
-          <button className="btn" onClick={() => setView(shiftMonth(view.year, view.month, -1))}>← Prev month</button>
-          <button className="btn" onClick={() => setView(shiftMonth(view.year, view.month, 1))}>Next month →</button>
+          <button className="btn" onClick={() => setView(shiftMonth(view.year, view.month, -1))} disabled={!canGoPrev()}>← Prev month</button>
+          <button className="btn" onClick={() => setView(shiftMonth(view.year, view.month, 1))} disabled={!canGoNext()}>Next month →</button>
         </div>
       </div>
       <p className="hint">Each customer has Morning and Evening quantity columns. Click a customer name to see their detailed monthly table.</p>
 
-      {matrix.customers.length === 0 ? (
+      {matrixLoading && <div className="center-note">Loading matrix…</div>}
+
+      {!matrixLoading && matrix && (matrix.customers.length === 0 ? (
         <div className="empty">No customers yet. Add customers first, then record daily milk.</div>
       ) : (
         <div className="table-scroll">
@@ -111,7 +150,7 @@ export default function OwnerDashboard() {
             </tbody>
           </table>
         </div>
-      )}
+      ))}
     </div>
   );
 }

@@ -14,13 +14,24 @@ import { api, rupees, todayKey } from '../api.js';
 export default function DailyEntryPage() {
   const [date, setDate] = useState(todayKey());
   const [customers, setCustomers] = useState([]);
-  const [saved, setSaved] = useState({}); // customerId -> {morning, evening} saved ml
-  const [draft, setDraft] = useState({}); // customerId -> {morning: "1.5", evening: "0"} raw strings
+  const [saved, setSaved] = useState({});
+  const [draft, setDraft] = useState({});
   const [rates, setRates] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [minDate, setMinDate] = useState('2000-01-01');
+
+  // Fetch app start month to set the minimum allowed date.
+  useEffect(() => {
+    api.dashboardStats()
+      .then((r) => {
+        const s = r.stats.appStartMonth;
+        setMinDate(`${s.year}-${String(s.month).padStart(2, '0')}-01`);
+      })
+      .catch(() => {}); // fail silently; minDate stays permissive
+  }, []);
 
   async function load(forDate) {
     setLoading(true);
@@ -135,7 +146,7 @@ export default function DailyEntryPage() {
       <div className="card toolbar">
         <label>
           Date
-          <input type="date" value={date} max={todayKey()} onChange={(e) => { if (e.target.value <= todayKey()) setDate(e.target.value); }} />
+          <input type="date" value={date} min={minDate} max={todayKey()} onChange={(e) => { if (e.target.value >= minDate && e.target.value <= todayKey()) setDate(e.target.value); }} />
         </label>
         <div className="toolbar-stats">
           <span>Day total: <strong>{(dayTotalMl / 1000).toLocaleString('en-IN', { maximumFractionDigits: 3 })} L</strong></span>

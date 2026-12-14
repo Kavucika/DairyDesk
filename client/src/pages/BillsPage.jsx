@@ -3,16 +3,22 @@ import { Link } from 'react-router-dom';
 import { api, rupees, monthLabel, todayKey } from '../api.js';
 
 export default function BillsPage() {
-  const [month, setMonth] = useState(() => {
-    const [y, m] = todayKey().split('-').map(Number);
-    return { year: y, month: m };
-  });
+  const [curYear, curMonth] = todayKey().split('-').map(Number);
+  const [month, setMonth] = useState({ year: curYear, month: curMonth });
   const [statusFilter, setStatusFilter] = useState('pending');
   const [bills, setBills] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [appStartMonth, setAppStartMonth] = useState(null);
+
+  // Fetch appStartMonth once from dashboardStats.
+  useEffect(() => {
+    api.dashboardStats()
+      .then((r) => setAppStartMonth(r.stats.appStartMonth))
+      .catch(() => setAppStartMonth({ year: curYear, month: curMonth }));
+  }, []);
 
   async function load() {
     setLoading(true);
@@ -62,20 +68,27 @@ export default function BillsPage() {
   }
 
   function shift(delta) {
-    let y = month.year; let m = month.month + delta;
-    while (m > 12) { m -= 12; y += 1; }
-    while (m < 1) { m += 12; y -= 1; }
-    setMonth({ year: y, month: m });
+    setMonth((prev) => {
+      let y = prev.year; let m = prev.month + delta;
+      while (m > 12) { m -= 12; y += 1; }
+      while (m < 1) { m += 12; y -= 1; }
+      return { year: y, month: m };
+    });
   }
+
+  const canGoPrev = appStartMonth
+    ? (month.year > appStartMonth.year || (month.year === appStartMonth.year && month.month > appStartMonth.month))
+    : true;
+  const canGoNext = month.year < curYear || (month.year === curYear && month.month < curMonth);
 
   return (
     <div>
       <div className="row-between">
         <h1>Monthly bills</h1>
         <div className="btn-row">
-          <button className="btn" onClick={() => shift(-1)}>← Prev</button>
+          <button className="btn" onClick={() => shift(-1)} disabled={!canGoPrev}>← Prev</button>
           <strong>{monthLabel(month.month, month.year)}</strong>
-          <button className="btn" onClick={() => shift(1)}>Next →</button>
+          <button className="btn" onClick={() => shift(1)} disabled={!canGoNext}>Next →</button>
         </div>
       </div>
       <p className="hint">

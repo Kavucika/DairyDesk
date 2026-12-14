@@ -9,10 +9,8 @@ export default function CustomerDetailPage() {
   const [payments, setPayments] = useState([]);
   const [bills, setBills] = useState([]);
   const [adjustments, setAdjustments] = useState([]);
-  const [view, setView] = useState(() => {
-    const [y, m] = todayKey().split('-').map(Number);
-    return { year: y, month: m };
-  });
+  const [curYear, curMonth] = todayKey().split('-').map(Number);
+  const [view, setView] = useState({ year: curYear, month: curMonth });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [editing, setEditing] = useState(false);
@@ -171,8 +169,18 @@ export default function CustomerDetailPage() {
         <div className="row-between">
           <h2>Monthly records — {monthLabel(view.month, view.year)}</h2>
           <div className="btn-row">
-            <button className="btn" onClick={() => setView(shiftMonth(view.year, view.month, -1))}>← Prev</button>
-            <button className="btn" onClick={() => setView(shiftMonth(view.year, view.month, 1))}>Next →</button>
+            {(() => {
+              const startYear = customer.createdAt ? new Date(customer.createdAt).getFullYear() : curYear;
+              const startMon = customer.createdAt ? new Date(customer.createdAt).getMonth() + 1 : curMonth;
+              const canPrev = view.year > startYear || (view.year === startYear && view.month > startMon);
+              const canNext = view.year < curYear || (view.year === curYear && view.month < curMonth);
+              return (
+                <>
+                  <button className="btn" onClick={() => setView(shiftMonth(view.year, view.month, -1))} disabled={!canPrev}>← Prev</button>
+                  <button className="btn" onClick={() => setView(shiftMonth(view.year, view.month, 1))} disabled={!canNext}>Next →</button>
+                </>
+              );
+            })()}
           </div>
         </div>
         <div className="table-scroll">

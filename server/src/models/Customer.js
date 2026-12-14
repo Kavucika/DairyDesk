@@ -26,6 +26,7 @@ customerSchema.methods.toJSONView = function toJSONView() {
     status: this.status,
     loginEnabled: this.loginEnabled,
     hasLogin: Boolean(this.userId),
+    createdAt: this.createdAt,
   };
 };
 
