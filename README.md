@@ -6,27 +6,51 @@ A web application for managing a small family-run milk business — built with t
 
 ## Screenshots
 
-> **Instructions for adding screenshots manually:**
->
-> Create a `docs/screenshots/` folder in the project root and add the following images. Then replace each placeholder below with the actual image path.
->
-> | Screenshot | What to capture |
-> |---|---|
-> | `docs/screenshots/01-login.png` | The login page showing Owner and Customer tabs |
-> | `docs/screenshots/02-dashboard.png` | Owner dashboard with the stat cards and monthly milk matrix |
-> | `docs/screenshots/03-daily-entry.png` | Daily milk entry table with morning/evening inputs filled in |
-> | `docs/screenshots/04-customers.png` | Customers list page showing balances and status badges |
-> | `docs/screenshots/05-bills.png` | Bills page showing pending bills with Opening / Charges / Payments / Closing columns |
-> | `docs/screenshots/06-payments.png` | Payments entry screen with amount inputs beside customer names |
-> | `docs/screenshots/07-customer-portal.png` | Customer portal showing the monthly table, bill summary, and outstanding balance |
-> | `docs/screenshots/08-issues.png` | Owner issues page with an Open report and the resolve panel |
->
-> Once added, embed them like this:
->
-> ```markdown
-> ![Login](docs/screenshots/01-login.png)
-> ![Dashboard](docs/screenshots/02-dashboard.png)
-> ```
+**Login page** — owner and customer tabs
+
+![Login](docs/screenshots/01-login.png)
+
+---
+
+**Owner dashboard** — stat cards and monthly milk matrix
+
+![Dashboard](docs/screenshots/02-dashboard.png)
+
+---
+
+**Daily milk entry** — bulk morning/evening entry for all active customers
+
+![Daily Entry](docs/screenshots/03-daily-entry.png)
+
+---
+
+**Customers** — list with individual rates, login status, and live balances
+
+![Customers](docs/screenshots/04-customers.png)
+
+---
+
+**Bills** — pending bills with Opening / Charges / Payments / Adjustments / Closing
+
+![Bills](docs/screenshots/05-bills.png)
+
+---
+
+**Payments** — quick bulk entry with per-customer amount and payment method
+
+![Payments](docs/screenshots/06-payments.png)
+
+---
+
+**Customer portal** — monthly milk table, bill summary, and outstanding balance
+
+![Customer Portal](docs/screenshots/07-customer-portal.png)
+
+---
+
+**Issues** — owner issue management with Open reports and resolution panel
+
+![Issues](docs/screenshots/08-issues.png)
 
 ---
 
@@ -237,39 +261,62 @@ This creates test customers with November opening balances, seeds November and D
 
 ---
 
-## AI Development Experience — Built with Code0
+## AI Development Experience — Using Code0
 
-DairyDesk was developed entirely using **[Code0](https://code0.dev)** (Kiro), an AI-powered development environment. Code0 acted as a collaborative software engineer throughout the project — writing code, debugging issues, running tests, and explaining decisions.
+I used **[Code0 VS Code Extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0)** throughout the development of DairyDesk. It helped me understand the existing codebase, implement features, debug issues, and improve the application's overall functionality.
 
-### How Code0 was used
+I first prepared a detailed implementation plan covering the application requirements, architecture, database collections, API endpoints, and development phases. I then used Code0 as a development assistant throughout the implementation process.
 
-Code0 was given the full implementation plan (8 phases, 30 API endpoints, 8 database collections) as a specification document. From that starting point, it:
+### Development activities using Code0
 
-- Read and understood the existing codebase before making any changes
-- Proposed and explained design decisions (e.g. recursive balance carry-forward, idempotency key design for payments)
-- Made targeted edits rather than rewriting files unnecessarily
-- Ran the application, caught errors from server logs, and fixed them
-- Wrote and ran the end-to-end test suite against the live server to verify correctness
+**1. Understanding the existing codebase**
 
-### Specific tasks where Code0 was used
+Before making changes, I used Code0 to analyse the existing project structure, including the frontend pages, backend routes, services, database models, and utility functions.
 
-**1. Full-stack codebase analysis before any changes**
-Before touching a single file, Code0 analysed all 60+ files — every model, route, service, utility, and frontend page — and produced a complete inventory of what was implemented, what was missing, and what had minor gaps. This grounded all subsequent work in the actual code rather than assumptions.
+- **How it helped:** It provided an overview of the existing implementation and identified missing features and areas that needed improvement.
+- **What I verified:** I reviewed the relevant source files and compared the findings with the application's requirements.
+- **Outcome:** I had a clearer understanding of the codebase and could plan the remaining development work without making unnecessary changes.
 
-**2. Identifying and fixing 5 real bugs from live testing**
-After the application was running and tested manually, the user reported 5 bugs with screenshots. Code0 read the relevant source files, diagnosed each bug (e.g. outstanding balance not refreshing after payment save; customer portal navigation not clamped; daily entry allowing future dates), applied targeted fixes across both backend and frontend, and restarted the server — without touching any unrelated code.
+**2. Debugging issues through application testing**
 
-**3. Dashboard stats redesign and navigation clamping**
-When the user requested that "this month" stats be replaced with "previous month" stats, and that all month navigation be restricted to the application's active date range, Code0 modified the backend `getDashboardStats` service to compute the correct figures, exposed a new `appStartMonth` field (derived from the earliest customer's `createdAt`), and updated all four pages that had month navigation — clipping each one at the correct boundary.
+During manual testing, I encountered issues in different parts of the application, including balance updates after payments, customer portal navigation, and date validation in daily milk entry.
 
-**4. End-to-end test suite written and run automatically**
-Code0 wrote a 15-section end-to-end test script (`server/scripts/e2eTest.mjs`) that covers the entire billing lifecycle: creating customers with opening balances, seeding multi-month daily entries, generating bills, recording payments, finalizing months, verifying December bills carry the exact paise value from finalized November bills, testing idempotency, double-finalize rejection, and customer portal session isolation. The script was run against the live Atlas-connected server and all assertions passed.
+- **How it helped:** I shared the issues and screenshots with Code0. It analysed the relevant frontend and backend files, identified possible causes, and helped implement targeted fixes.
+- **What I verified:** I restarted the application and repeated the affected workflows to check whether the issues were resolved and whether existing functionality continued to work.
+- **Outcome:** The reported issues were addressed, and the affected workflows worked as expected during retesting.
 
-**5. MongoDB transaction and idempotency architecture**
-The bulk payment feature required MongoDB multi-document transactions (Atlas replica set), a client-generated idempotency key to prevent duplicate payments on retry, and a unique compound index `{bulkRequestId, customer}` to make duplication structurally impossible. Code0 designed and implemented this pattern across the Payment model, payment service, and frontend — including the logic to retain the idempotency key across retries and discard it only on confirmed success.
+**3. Improving dashboard statistics and month navigation**
 
----
+I wanted the dashboard to display previous-month statistics instead of the current month's running statistics. I also wanted month navigation across the application to remain within the available date range.
 
-## Licence
+- **How it helped:** Code0 helped update the dashboard calculations, expose the application's starting month through the backend, and apply the appropriate navigation restrictions across the relevant pages.
+- **What I verified:** I checked the displayed statistics against the underlying records and tested navigation at the starting month and current month boundaries.
+- **Outcome:** The dashboard displayed the requested statistics, and month navigation followed the intended date range.
 
-MIT
+**4. Writing and running end-to-end tests**
+
+I used Code0 to create an end-to-end integration test covering the main billing lifecycle, including customer creation, opening balances, daily entries, bill generation, payments, and balance carry-forward.
+
+- **How it helped:** It helped prepare the test scenarios, execute them against the running application, and identify issues during testing.
+- **What I verified:** I reviewed the test scenarios and checked the results for billing calculations, payment handling, duplicate prevention, finalized bills, and customer portal access.
+- **Outcome:** The end-to-end test completed successfully, with the expected results for the tested workflows.
+
+**5. Implementing reliable bulk payment handling**
+
+The bulk payment feature required multiple customer payments to be saved together without creating duplicate records if a request was retried.
+
+- **How it helped:** Code0 helped implement MongoDB transactions, an idempotency key, and a unique database index to handle duplicate requests safely.
+- **What I verified:** I tested successful bulk payments, retry behaviour, and the handling of payment records to check that duplicate payments were not created.
+- **Outcome:** Bulk payments were implemented with all-or-nothing transaction handling and duplicate-request protection.
+
+### Overall experience
+
+Using Code0 helped me work more efficiently, especially when understanding unfamiliar parts of the codebase, debugging issues, and testing complete workflows. I also reviewed the generated changes, tested the application, and checked the important business rules rather than relying only on generated code.
+
+## Known Limitations
+
+- The application is designed for a small, single-owner dairy business and does not include multi-branch or employee management.
+- Payments are recorded manually by the owner. Online payment gateway integration is not included.
+- Customer accounts are created and managed by the owner. Customers cannot register independently.
+- MongoDB must run as a replica set to support bulk payment transactions.
+- The application is currently intended to run in a local development environment. Production deployment requires appropriate hosting, environment configuration, and security settings.
